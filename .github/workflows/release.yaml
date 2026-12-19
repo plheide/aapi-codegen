@@ -27,6 +27,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # Keep the write token out of .git/config, so that only the
+          # GoReleaser step, which gets it below, can use it. Fetching the
+          # tags of this public repository needs no token.
+          persist-credentials: false
       - name: Load versions
         # $GITHUB_ENV's format is strict KEY=VALUE only — comments and
         # blank lines from versions.env would fail with "Invalid format".
@@ -48,6 +52,21 @@ jobs:
           go mod tidy -diff
           go build ./...
           go test ./...
+      # No release archive is built from code that reaches a known
+      # vulnerability, of the standard library or of a module: govulncheck
+      # fails on those only. It checks each target .goreleaser.yaml builds,
+      # since a vulnerability can sit in code that only one of them
+      # compiles. This gate can't stop `go install` of the tag, which is
+      # public by now: govulncheck.yaml checks every push to main, so check
+      # its run on a commit before tagging it.
+      - name: Check for vulnerabilities
+        run: |
+          go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+          govulncheck="$(go env GOPATH)/bin/govulncheck"
+          for target in linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/amd64 darwin/arm64; do
+            echo "govulncheck for ${target}"
+            GOOS="${target%/*}" GOARCH="${target#*/}" CGO_ENABLED=0 "${govulncheck}" ./...
+          done
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:

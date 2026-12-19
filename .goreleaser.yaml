@@ -23,6 +23,8 @@ builds:
     binary: aapi-codegen
     env:
       - CGO_ENABLED=0
+    # govulncheck.yaml and release.yaml check these GOOS/GOARCH pairs;
+    # change them together.
     goos:
       - linux
       - windows

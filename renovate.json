@@ -1,0 +1,64 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "automerge": false,
+  "constraints": {
+    "go": "1.26"
+  },
+  "schedule": ["before 9am on monday"],
+  "postUpdateOptions": ["gomodTidy"],
+  "packageRules": [
+    {
+      "description": "go.mod's go line is the oldest Go that builds aapi-codegen; it moves only by a deliberate change.",
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["golang"],
+      "enabled": false
+    },
+    {
+      "description": "Go stays on its minor version until a deliberate change moves it.",
+      "matchDepNames": ["go", "golang"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    {
+      "description": "A Go patch release, which is how the standard library's security fixes ship, moves GO_VERSION as soon as it is out.",
+      "matchDepNames": ["go", "golang"],
+      "groupName": "Go toolchain",
+      "schedule": ["at any time"]
+    },
+    {
+      "description": "The workflows' actions, pinned by digest, and goreleaser's version come together; the runner image comes on its own.",
+      "matchManagers": ["github-actions"],
+      "matchDepNames": ["!go", "!ubuntu"],
+      "groupName": "GitHub Actions"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The Go toolchain that CI and the release workflow use, in versions.env.",
+      "managerFilePatterns": ["/^\\.github/versions\\.env$/"],
+      "matchStrings": ["GO_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "go",
+      "datasourceTemplate": "golang-version"
+    },
+    {
+      "customType": "regex",
+      "description": "The golangci-lint that CI installs, in versions.env.",
+      "managerFilePatterns": ["/^\\.github/versions\\.env$/"],
+      "matchStrings": ["GOLANGCI_LINT_VERSION=v(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "golangci-lint",
+      "packageNameTemplate": "golangci/golangci-lint",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The govulncheck that the govulncheck and release workflows install, in versions.env.",
+      "managerFilePatterns": ["/^\\.github/versions\\.env$/"],
+      "matchStrings": ["GOVULNCHECK_VERSION=(?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "golang.org/x/vuln",
+      "datasourceTemplate": "go"
+    }
+  ]
+}
