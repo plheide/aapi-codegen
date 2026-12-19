@@ -52,10 +52,13 @@ jobs:
           go mod tidy -diff
           go build ./...
           go test ./...
-      # Nothing ships with a vulnerability, of the standard library or of
-      # a module, that the code reaches: govulncheck fails on those only.
-      # It checks each target .goreleaser.yaml builds, since a
-      # vulnerability can sit in code that only one of them compiles.
+      # No release archive is built from code that reaches a known
+      # vulnerability, of the standard library or of a module: govulncheck
+      # fails on those only. It checks each target .goreleaser.yaml builds,
+      # since a vulnerability can sit in code that only one of them
+      # compiles. This gate can't stop `go install` of the tag, which is
+      # public by now: govulncheck.yaml checks every push to main, so check
+      # its run on a commit before tagging it.
       - name: Check for vulnerabilities
         run: |
           go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"

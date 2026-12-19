@@ -3,6 +3,8 @@
 #
 # Fails where aapi-codegen's code reaches a known vulnerability, in the
 # standard library or in a module, such as go-jsonschema. It runs:
+#   - on every push to main, so that the commit a release is tagged on
+#     has a result before the tag makes it public;
 #   - weekly on main, so that a vulnerability disclosed between
 #     releases, such as one in the Go version GO_VERSION pins, fails a
 #     run; a failing run on main opens an issue, and the next passing run
@@ -11,10 +13,14 @@
 #     module, or moves the Go toolchain, is checked before it is merged.
 # Each run checks every GOOS/GOARCH pair that .goreleaser.yaml builds,
 # since a vulnerability can sit in code that only one of them compiles.
-# The release workflow runs the same check before it builds.
+# The release workflow runs the same check before it builds the release
+# archives.
 
 name: govulncheck
 on:
+  push:
+    branches:
+      - main
   schedule:
     - cron: "37 6 * * 1"
   pull_request:
@@ -76,8 +82,9 @@ jobs:
           } >> "${GITHUB_OUTPUT}"
           exit "${status}"
 
-  # A run on main, scheduled or by hand, keeps one issue open while
-  # govulncheck fails there, and closes it once it passes again.
+  # A run on main, on a push, scheduled or by hand, keeps one issue
+  # open while govulncheck fails there, and closes it once it passes
+  # again.
   report:
     needs: govulncheck
     if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
