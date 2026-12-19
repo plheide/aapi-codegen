@@ -9,6 +9,8 @@
 #     closes it;
 #   - on every pull request, so that one that brings in a vulnerable
 #     module, or moves the Go toolchain, is checked before it is merged.
+# Each run checks every GOOS/GOARCH pair that .goreleaser.yaml builds,
+# since a vulnerability can sit in code that only one of them compiles.
 # The release workflow runs the same check before it builds.
 
 name: govulncheck
@@ -45,14 +47,31 @@ jobs:
         shell: bash
         run: |
           go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+          govulncheck="$(go env GOPATH)/bin/govulncheck"
+          out="${RUNNER_TEMP}/govulncheck.txt"
+          : > "${out}"
           status=0
-          "$(go env GOPATH)/bin/govulncheck" ./... > "${RUNNER_TEMP}/govulncheck.txt" 2>&1 || status=$?
-          cat "${RUNNER_TEMP}/govulncheck.txt"
-          # Each vulnerability's entry, up to its example traces, and the summary.
+          # The targets .goreleaser.yaml builds.
+          for target in linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/amd64 darwin/arm64; do
+            echo "== ${target}" >> "${out}"
+            GOOS="${target%/*}" GOARCH="${target#*/}" CGO_ENABLED=0 "${govulncheck}" ./... >> "${out}" 2>&1 || status=$?
+          done
+          cat "${out}"
+          # Each vulnerability's entry, up to its example traces, once,
+          # with the targets it was found for.
           {
             echo "findings<<GOVULNCHECK_EOF"
-            awk '/^Vulnerability #/ { p = 1 } /Example traces found:/ { p = 0 } p; /^Your code is affected/' \
-              "${RUNNER_TEMP}/govulncheck.txt"
+            awk '
+              /^== / { target = substr($0, 4); next }
+              /^Vulnerability #/ {
+                id = $3
+                if (id in targets) { targets[id] = targets[id] ", " target; p = 0; next }
+                targets[id] = target; order[++n] = id; p = 1
+              }
+              /Example traces found:/ { p = 0 }
+              p { entry[id] = entry[id] $0 "\n" }
+              END { for (i = 1; i <= n; i++) printf "%s  Targets: %s\n", entry[order[i]], targets[order[i]] }
+            ' "${out}"
             echo "GOVULNCHECK_EOF"
           } >> "${GITHUB_OUTPUT}"
           exit "${status}"
