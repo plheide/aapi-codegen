@@ -27,8 +27,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A pull request's new commit cancels the scan of its older one. Other
+# runs are grouped by commit, so that a rerun of an older run on main
+# can't cancel the scan of main's current commit.
 concurrency:
-  group: ${{ github.workflow }} @ ${{ github.event.pull_request.head.label || github.head_ref || github.ref }}
+  group: >-
+    ${{ github.workflow }} @ ${{ github.event.pull_request.head.label || github.head_ref || github.ref }}
+    @ ${{ github.event_name == 'pull_request' && 'latest' || github.sha }}
   cancel-in-progress: true
 
 jobs:
