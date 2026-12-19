@@ -48,6 +48,12 @@ jobs:
           go mod tidy -diff
           go build ./...
           go test ./...
+      # Nothing ships with a vulnerability, of the standard library or of
+      # a module, that the code reaches: govulncheck fails on those only.
+      - name: Check for vulnerabilities
+        run: |
+          go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+          "$(go env GOPATH)/bin/govulncheck" ./...
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
