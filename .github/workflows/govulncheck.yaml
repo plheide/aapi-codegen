@@ -84,12 +84,14 @@ jobs:
 
   # A run on main, on a push, scheduled or by hand, keeps one issue
   # open while govulncheck fails there, and closes it once it passes
-  # again.
+  # again. Only a run of main's current commit changes the issue, so a
+  # rerun of an older run can't close it while main still fails.
   report:
     needs: govulncheck
     if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
+      contents: read
       issues: write
     steps:
       - name: Open, update or close the issue
@@ -101,6 +103,11 @@ jobs:
           FINDINGS: ${{ needs.govulncheck.outputs.findings }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          head=$(gh api "repos/${GH_REPO}/commits/main" --jq .sha)
+          if [ "${head}" != "${GITHUB_SHA}" ]; then
+            echo "This run checked ${GITHUB_SHA}, but main is at ${head} now; leaving the issue alone."
+            exit 0
+          fi
           title="govulncheck fails on main"
           number=$(gh issue list --state open --label security --limit 500 --json number,title \
             --jq "map(select(.title == \"${title}\")) | .[0].number // empty")
