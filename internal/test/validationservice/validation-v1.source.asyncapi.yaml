@@ -37,14 +37,22 @@ channels:
             attempt: { type: integer }
             ttlSeconds: { type: integer }
             expiresAt: { type: string }
-          # An echo needs an address to reply to,
           allOf:
+            # An echo needs an address to reply to.
             - if: { properties: { kind: { const: echo } }, required: [kind] }
               then: { required: [replyTo] }
-          # a reply address needs a correlation ID,
+            # A retry is at least the second attempt, and only a retry
+            # has an attempt number.
+            - if: { required: [retryOf] }
+              then: { properties: { attempt: { minimum: 2 } } }
+              else: { not: { required: [attempt] } }
+          # A reply address needs a correlation ID,
           dependentRequired:
             replyTo: [correlationID]
-          # and a retry needs its attempt number, in draft-07's spelling.
+          # and a correlation ID belongs to an echo.
+          dependentSchemas:
+            correlationID: { required: [kind], properties: { kind: { const: echo } } }
+          # A retry needs its attempt number, in draft-07's spelling.
           dependencies:
             retryOf: [attempt]
           # An expiry is relative or absolute, not both.

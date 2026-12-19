@@ -218,6 +218,7 @@ By default, the generated `UnmarshalJSON` methods enforce the schema:
 - `dependentRequired` and the property lists of draft-07's `dependencies`. A schema file that declares its draft gets the one that draft defines; one that declares none, like an inline payload, gets both;
 - a `not` of `required`: `not: {required: [a, b]}` forbids having both;
 - an `if`/`then`/`else` keyed on one property's `const` or `enum`: each branch's `required`, a `not` of `required`, and a `const` or `enum` it narrows a property to;
+- `dependentSchemas`, the schemas of draft-07's `dependencies`, and an `if`/`then`/`else` whose `if` only lists `required`: where those properties are present (or, for the `else`, absent), their `required`, a `not` of `required`, and what they ask of a property's value, such as its type, `const` or `enum`, bounds or `pattern`;
 - `enum`, numeric and string bounds, `pattern`, and array constraints;
 - the formats `uuid`, `email`, `uri`, `uri-reference`, `hostname` and `regex`.
 
@@ -256,7 +257,7 @@ Worked specs and assertions live under [`internal/test/`](internal/test/):
 | [`inlineservice/`](internal/test/inlineservice/) | inline payloads and `components.schemas` |
 | [`sharedmsgservice/`](internal/test/sharedmsgservice/) | `components.messages` referenced from several channels |
 | [`messagecollisionservice/`](internal/test/messagecollisionservice/) | inline and component message keys that collide |
-| [`validationservice/`](internal/test/validationservice/) | default validation, including `if`/`then`, `dependentRequired`, `dependencies` and `not`; the `omit-validation` opt-out |
+| [`validationservice/`](internal/test/validationservice/) | default validation, including `if`/`then`/`else`, `dependentRequired`, `dependentSchemas`, `dependencies` and `not`; the `omit-validation` opt-out |
 | [`consumerservice/`](internal/test/consumerservice/) | `action: receive`, `<Msg>Handler`, `Subscribe<Msg>`, `ErrDrop`, queue-mode channels |
 | [`bindingsservice/`](internal/test/bindingsservice/) | `SendOption`, message and operation AMQP bindings |
 | [`enumparams/`](internal/test/enumparams/) | enum-typed channel parameters, shared by publisher and subscriber, with `JobTypeValues()`, `Valid()` and the check in `Send` and `Subscribe` |

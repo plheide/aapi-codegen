@@ -4,7 +4,8 @@
 //   - DefaultEnforced: with no config, go-jsonschema's UnmarshalJSON
 //     methods are emitted; Unmarshal rejects JSON missing required
 //     fields with a clear error, and JSON that breaks the payload's
-//     if/then, dependentRequired, dependencies or not.
+//     if/then/else, dependentRequired, dependentSchemas, dependencies
+//     or not.
 //   - OptOutViaConfig: -config with omit-validation: true suppresses
 //     UnmarshalJSON; Unmarshal accepts the same missing-field JSON
 //     (plain Go json behaviour).
@@ -164,6 +165,22 @@ func TestUnmarshal_PropertyDependencies(t *testing.T) {
 		"not: both a relative and an absolute expiry": {
 			extra:   map[string]any{"ttlSeconds": 5, "expiresAt": "2026-11-15T12:00:00Z"},
 			wantErr: "ttlSeconds",
+		},
+		"dependentSchemas: a correlation ID on a ping": {
+			extra:   map[string]any{"kind": "ping", "correlationID": "c"},
+			wantErr: "kind",
+		},
+		"dependentSchemas: a correlation ID without a kind": {
+			extra:   map[string]any{"correlationID": "c"},
+			wantErr: "kind",
+		},
+		"if/then on required alone: a retry's first attempt": {
+			extra:   map[string]any{"retryOf": "m-1", "attempt": 1},
+			wantErr: "attempt",
+		},
+		"if/else on required alone: an attempt number without a retry": {
+			extra:   map[string]any{"attempt": 2},
+			wantErr: "attempt",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
